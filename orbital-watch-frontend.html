@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OrbitalWatch — Mission Control</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --void:     #050914;
+    --deep:     #0a1628;
+    --panel:    #0f1f3d;
+    --border:   #1a3060;
+    --muted:    #2a4580;
+    --cyan:     #00d4ff;
+    --cyan-dim: #0099bb;
+    --amber:    #f59e0b;
+    --red:      #ef4444;
+    --red-dim:  #7f1d1d;
+    --green:    #10b981;
+    --text:     #c8d8f0;
+    --text-dim: #5a7aaa;
+    --white:    #e8f2ff;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--void);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Star field background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 15%, rgba(200,216,240,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 25% 40%, rgba(200,216,240,0.3) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 40% 10%, rgba(200,216,240,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 55% 60%, rgba(200,216,240,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 25%, rgba(200,216,240,0.4) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 80% 75%, rgba(200,216,240,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 45%, rgba(200,216,240,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 15% 80%, rgba(200,216,240,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 85%, rgba(200,216,240,0.3) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(to bottom, rgba(10,22,40,0.95), rgba(10,22,40,0.8));
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    position: relative;
+  }
+
+  .logo-icon svg { width: 100%; height: 100%; }
+
+  .logo-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--white);
+    letter-spacing: -0.02em;
+  }
+
+  .logo-text span { color: var(--cyan); }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .time-display {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--cyan);
+    min-width: 80px;
+  }
+
+  /* ── Navigation tabs ── */
+  nav {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    gap: 0;
+    background: var(--deep);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    overflow-x: auto;
+  }
+
+  nav button {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 0.85rem 1.25rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  nav button:hover { color: var(--text); }
+
+  nav button.active {
+    color: var(--cyan);
+    border-bottom-color: var(--cyan);
+  }
+
+  /* ── Main layout ── */
+  main {
+    position: relative;
+    z-index: 5;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 1.5rem 2rem 3rem;
+  }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── Panels / Cards ── */
+  .panel {
+    background: linear-gradient(135deg, rgba(15,31,61,0.9), rgba(10,22,40,0.95));
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  /* ── Dashboard grid ── */
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat-card {
+    background: linear-gradient(135deg, rgba(15,31,61,0.9), rgba(10,22,40,0.95));
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.blue::before { background: var(--cyan); }
+  .stat-card.amber::before { background: var(--amber); }
+  .stat-card.red::before { background: var(--red); }
+  .stat-card.green::before { background: var(--green); }
+
+  .stat-label {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.5rem;
+  }
+
+  .stat-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--white);
+    line-height: 1;
+  }
+
+  .stat-value.blue { color: var(--cyan); }
+  .stat-value.amber { color: var(--amber); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.green { color: var(--green); }
+
+  .stat-sub {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    margin-top: 0.4rem;
+  }
+
+  /* ── Table ── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+
+  .data-table th {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    text-align: left;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+
+  .data-table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid rgba(26,48,96,0.4);
+    vertical-align: middle;
+  }
+
+  .data-table tr:last-child td { border-bottom: none; }
+
+  .data-table tr:hover td { background: rgba(0,212,255,0.03); }
+
+  /* ── Badges ── */
+  .badge {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 0.2rem 0.55rem;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+
+  .badge-ativo { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+  .badge-inativo { background: rgba(90,122,170,0.1); color: var(--text-dim); border: 1px solid var(--muted); }
+  .badge-info { background: rgba(0,212,255,0.1); color: var(--cyan); border: 1px solid rgba(0,212,255,0.3); }
+  .badge-aviso { background: rgba(245,158,11,0.1); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
+  .badge-critico { background: rgba(239,68,68,0.12); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+  .badge-emergencia { background: rgba(239,68,68,0.2); color: #ff8888; border: 1px solid var(--red); animation: blink 1s step-end infinite; }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  /* ── Forms ── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+  .form-group.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  input, select, textarea {
+    background: rgba(5,9,20,0.8);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.875rem;
+    padding: 0.6rem 0.75rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--cyan-dim);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+  }
+
+  select option { background: var(--deep); }
+
+  /* ── Buttons ── */
+  .btn {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 0.6rem 1.25rem;
+    border-radius: 5px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--cyan);
+    color: var(--void);
+  }
+  .btn-primary:hover { background: #33ddff; }
+
+  .btn-danger {
+    background: rgba(239,68,68,0.15);
+    color: var(--red);
+    border: 1px solid rgba(239,68,68,0.3);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.25); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+  .btn-sm { font-size: 0.7rem; padding: 0.35rem 0.75rem; }
+
+  /* ── Alert cards ── */
+  .alert-card {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1rem;
+    align-items: start;
+    padding: 1rem;
+    border-radius: 6px;
+    background: rgba(10,22,40,0.6);
+    border: 1px solid var(--border);
+    margin-bottom: 0.75rem;
+    transition: border-color 0.2s;
+  }
+
+  .alert-card:hover { border-color: var(--muted); }
+
+  .alert-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  .alert-icon.info { background: rgba(0,212,255,0.1); }
+  .alert-icon.aviso { background: rgba(245,158,11,0.1); }
+  .alert-icon.critico { background: rgba(239,68,68,0.1); }
+  .alert-icon.emergencia { background: rgba(239,68,68,0.2); }
+
+  .alert-msg { font-size: 0.875rem; color: var(--text); margin-bottom: 0.3rem; }
+  .alert-meta { font-size: 0.72rem; color: var(--text-dim); font-family: 'Space Mono', monospace; }
+
+  /* ── API response box ── */
+  .response-box {
+    background: rgba(5,9,20,0.9);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--cyan);
+    white-space: pre-wrap;
+    max-height: 280px;
+    overflow-y: auto;
+    margin-top: 1rem;
+    display: none;
+  }
+
+  .response-box.show { display: block; }
+  .response-box.error { color: var(--red); }
+
+  /* ── Orbit visualization ── */
+  .orbit-display {
+    position: relative;
+    height: 280px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .earth {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #1e90ff, #0a4a8a, #021230);
+    box-shadow: 0 0 30px rgba(30,144,255,0.3), inset -10px -10px 20px rgba(0,0,30,0.5);
+    position: absolute;
+    z-index: 2;
+  }
+
+  .orbit-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid;
+    animation: spin linear infinite;
+  }
+
+  .orbit-ring:nth-child(1) { width:130px; height:130px; border-color: rgba(0,212,255,0.2); animation-duration: 6s; }
+  .orbit-ring:nth-child(2) { width:190px; height:190px; border-color: rgba(0,212,255,0.15); animation-duration: 10s; transform-origin: center; animation-direction: reverse; }
+  .orbit-ring:nth-child(3) { width:250px; height:250px; border-color: rgba(0,212,255,0.1); animation-duration: 16s; }
+
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .sat-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* ── Reading meter ── */
+  .reading-meter {
+    background: rgba(5,9,20,0.6);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .meter-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    margin-top: 0.6rem;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.6s ease;
+  }
+
+  .meter-fill.normal { background: linear-gradient(90deg, var(--green), #34d399); }
+  .meter-fill.warning { background: linear-gradient(90deg, var(--amber), #fbbf24); }
+  .meter-fill.danger { background: linear-gradient(90deg, var(--red), #f87171); }
+
+  /* ── Grid layouts ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; }
+
+  /* ── Radar / Scanline aesthetic ── */
+  .scanline {
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,212,255,0.012) 2px,
+      rgba(0,212,255,0.012) 4px
+    );
+  }
+
+  /* ── Empty / loading states ── */
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+  }
+
+  .empty-state .empty-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+  .loading { opacity: 0.5; animation: fade 1.2s ease-in-out infinite alternate; }
+  @keyframes fade { from { opacity: 0.5; } to { opacity: 1; } }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    z-index: 100;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    padding: 0.75rem 1.25rem;
+    border-radius: 6px;
+    display: none;
+    max-width: 320px;
+    border: 1px solid;
+  }
+
+  #toast.success { background: rgba(16,185,129,0.15); color: var(--green); border-color: rgba(16,185,129,0.4); }
+  #toast.error   { background: rgba(239,68,68,0.15); color: var(--red); border-color: rgba(239,68,68,0.4); }
+  #toast.show    { display: block; animation: slideUp 0.3s ease; }
+
+  @keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .dashboard-grid { grid-template-columns: repeat(2, 1fr); }
+    .two-col, .three-col { grid-template-columns: 1fr; }
+    main { padding: 1rem; }
+  }
+  @media (max-width: 600px) {
+    .dashboard-grid { grid-template-columns: 1fr 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    header { padding: 0.75rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 36 36" fill="none">
+        <circle cx="18" cy="18" r="5" fill="#00d4ff" opacity="0.9"/>
+        <ellipse cx="18" cy="18" rx="16" ry="7" stroke="#00d4ff" stroke-width="1.2" fill="none" opacity="0.5"/>
+        <ellipse cx="18" cy="18" rx="16" ry="7" stroke="#00d4ff" stroke-width="1.2" fill="none" opacity="0.5" transform="rotate(60 18 18)"/>
+        <ellipse cx="18" cy="18" rx="16" ry="7" stroke="#00d4ff" stroke-width="1.2" fill="none" opacity="0.5" transform="rotate(120 18 18)"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-text">Orbital<span>Watch</span></div>
+    </div>
+  </div>
+
+  <div class="header-status">
+    <div class="status-dot"></div>
+    <span>SISTEMA OPERACIONAL</span>
+    <span>|</span>
+    <span>API: <span style="color:var(--cyan)">localhost:8085</span></span>
+    <span>|</span>
+    <span class="time-display" id="clock">--:--:--</span>
+  </div>
+</header>
+
+<!-- ── Navigation ── -->
+<nav>
+  <button class="active" onclick="switchView('dashboard', this)">📡 Dashboard</button>
+  <button onclick="switchView('satelites', this)">🛰️ Satélites</button>
+  <button onclick="switchView('sensores', this)">📊 Sensores</button>
+  <button onclick="switchView('leituras', this)">📈 Leituras</button>
+  <button onclick="switchView('alertas', this)">🚨 Alertas</button>
+  <button onclick="switchView('clima', this)">🌍 Clima</button>
+</nav>
+
+<!-- ── Main Content ── -->
+<main>
+
+  <!-- ═══════════════════ DASHBOARD ═══════════════════ -->
+  <div class="view active" id="view-dashboard">
+
+    <!-- Stats -->
+    <div class="dashboard-grid" style="margin-top:1.25rem;">
+      <div class="stat-card blue">
+        <div class="stat-label">Satélites Ativos</div>
+        <div class="stat-value blue" id="stat-sats">—</div>
+        <div class="stat-sub">Em órbita</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Sensores Ativos</div>
+        <div class="stat-value green" id="stat-sensors">—</div>
+        <div class="stat-sub">Monitorando</div>
+      </div>
+      <div class="stat-card amber">
+        <div class="stat-label">Alertas em Aberto</div>
+        <div class="stat-value amber" id="stat-alerts">—</div>
+        <div class="stat-sub">Aguardando resolução</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">Anomalias</div>
+        <div class="stat-value red" id="stat-anomalias">—</div>
+        <div class="stat-sub">Leituras irregulares</div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <!-- Orbit viz -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Visualização Orbital</span>
+          <span style="font-size:0.7rem;color:var(--text-dim);font-family:'Space Mono',monospace">SIMULADO</span>
+        </div>
+        <div class="orbit-display scanline">
+          <div class="orbit-ring"><div class="sat-dot"></div></div>
+          <div class="orbit-ring"><div class="sat-dot"></div></div>
+          <div class="orbit-ring"><div class="sat-dot"></div></div>
+          <div class="earth"></div>
+        </div>
+      </div>
+
+      <!-- Recent alerts -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Alertas Recentes</span>
+          <button class="btn btn-ghost btn-sm" onclick="switchView('alertas', document.querySelector('nav button:nth-child(5)'))">Ver todos →</button>
+        </div>
+        <div id="dashboard-alerts">
+          <div class="empty-state loading">Carregando alertas…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- API Health -->
+    <div class="panel" style="margin-top:1.5rem;">
+      <div class="panel-header">
+        <span class="panel-title">Status da API</span>
+        <button class="btn btn-ghost btn-sm" onclick="checkHealth()">↻ Verificar</button>
+      </div>
+      <div id="health-result" style="font-family:'Space Mono',monospace;font-size:0.8rem;color:var(--text-dim);padding:0.5rem 0;">
+        Clique em "Verificar" para testar a conexão com o backend.
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════ SATÉLITES ═══════════════════ -->
+  <div class="view" id="view-satelites">
+    <div class="two-col" style="margin-top:1.25rem;">
+
+      <!-- Form -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Cadastrar Satélite</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nome</label>
+            <input id="sat-nome" type="text" placeholder="ex: Amazonia-2">
+          </div>
+          <div class="form-group">
+            <label>NORAD ID</label>
+            <input id="sat-norad" type="text" placeholder="ex: 55000">
+          </div>
+          <div class="form-group">
+            <label>Altitude Orbital (km)</label>
+            <input id="sat-alt" type="number" placeholder="ex: 750">
+          </div>
+          <div class="form-group">
+            <label>Inclinação (graus)</label>
+            <input id="sat-inc" type="number" placeholder="ex: 98.4">
+          </div>
+          <div class="form-group">
+            <label>Tipo</label>
+            <select id="sat-tipo">
+              <option value="OBSERVACAO_TERRESTRE">Observação Terrestre</option>
+              <option value="METEOROLOGICO">Meteorológico</option>
+              <option value="COMUNICACAO">Comunicação</option>
+              <option value="NAVEGACAO">Navegação</option>
+              <option value="CIENTIFICO">Científico</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Data de Lançamento</label>
+            <input id="sat-data" type="datetime-local">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="cadastrarSatelite()">Lançar Satélite</button>
+        <div class="response-box" id="sat-response"></div>
+      </div>
+
+      <!-- List -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Satélites Cadastrados</span>
+          <button class="btn btn-ghost btn-sm" onclick="listarSatelites()">↻ Atualizar</button>
+        </div>
+        <div id="sat-list">
+          <div class="empty-state">
+            <div class="empty-icon">🛰️</div>
+            Clique em "Atualizar" para listar satélites.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════ SENSORES ═══════════════════ -->
+  <div class="view" id="view-sensores">
+    <div class="two-col" style="margin-top:1.25rem;">
+
+      <!-- Form -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Cadastrar Sensor</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nome do Sensor</label>
+            <input id="sen-nome" type="text" placeholder="ex: Sensor Térmico A1">
+          </div>
+          <div class="form-group">
+            <label>Tipo</label>
+            <select id="sen-tipo">
+              <option value="TEMPERATURA">Temperatura</option>
+              <option value="UMIDADE">Umidade</option>
+              <option value="RADIACAO">Radiação</option>
+              <option value="PRESSAO">Pressão</option>
+              <option value="CO2">CO₂</option>
+              <option value="IMAGEM">Imagem</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Limite Mínimo</label>
+            <input id="sen-min" type="number" placeholder="ex: -50">
+          </div>
+          <div class="form-group">
+            <label>Limite Máximo</label>
+            <input id="sen-max" type="number" placeholder="ex: 80">
+          </div>
+          <div class="form-group">
+            <label>Unidade</label>
+            <input id="sen-unidade" type="text" placeholder="ex: °C">
+          </div>
+          <div class="form-group">
+            <label>ID do Satélite (opcional)</label>
+            <input id="sen-satid" type="number" placeholder="ex: 1">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="cadastrarSensor()">Instalar Sensor</button>
+        <div class="response-box" id="sen-response"></div>
+      </div>
+
+      <!-- List -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Sensores Cadastrados</span>
+          <button class="btn btn-ghost btn-sm" onclick="listarSensores()">↻ Atualizar</button>
+        </div>
+        <div id="sen-list">
+          <div class="empty-state">
+            <div class="empty-icon">📊</div>
+            Clique em "Atualizar" para listar sensores.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════ LEITURAS ═══════════════════ -->
+  <div class="view" id="view-leituras">
+    <div class="two-col" style="margin-top:1.25rem;">
+
+      <!-- Form -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Registrar Leitura de Telemetria</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>ID do Sensor</label>
+            <input id="lei-sensoId" type="number" placeholder="ex: 1">
+          </div>
+          <div class="form-group">
+            <label>Unidade</label>
+            <input id="lei-unidade" type="text" placeholder="ex: °C">
+          </div>
+          <div class="form-group full">
+            <label>Valor Medido</label>
+            <input id="lei-valor" type="number" step="0.01" placeholder="ex: 72.5">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="registrarLeitura()">Transmitir Leitura</button>
+        <div class="response-box" id="lei-response"></div>
+
+        <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);">
+          <div class="panel-title" style="margin-bottom:0.75rem;">Buscar por Sensor</div>
+          <div style="display:flex;gap:0.75rem;">
+            <input id="lei-busca-id" type="number" placeholder="ID do sensor" style="flex:1">
+            <button class="btn btn-ghost" onclick="listarLeituras()">Buscar</button>
+          </div>
+          <div id="lei-list" style="margin-top:1rem;"></div>
+        </div>
+      </div>
+
+      <!-- Anomalias -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Leituras Anômalas</span>
+          <button class="btn btn-ghost btn-sm" onclick="listarAnomalias()">↻ Atualizar</button>
+        </div>
+        <div id="anomalias-list">
+          <div class="empty-state">
+            <div class="empty-icon">⚠️</div>
+            Clique em "Atualizar" para ver anomalias.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════ ALERTAS ═══════════════════ -->
+  <div class="view" id="view-alertas">
+    <div style="margin-top:1.25rem;">
+
+      <!-- Filters -->
+      <div class="panel" style="margin-bottom:1.25rem;">
+        <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+          <span style="font-size:0.75rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.07em;">Filtrar por nível:</span>
+          <button class="btn btn-ghost btn-sm" onclick="listarAlertas()">Todos</button>
+          <button class="btn btn-sm" style="background:rgba(0,212,255,0.1);color:var(--cyan);border:1px solid rgba(0,212,255,0.3);" onclick="listarAlertasPorNivel('INFO')">INFO</button>
+          <button class="btn btn-sm" style="background:rgba(245,158,11,0.1);color:var(--amber);border:1px solid rgba(245,158,11,0.3);" onclick="listarAlertasPorNivel('AVISO')">AVISO</button>
+          <button class="btn btn-sm" style="background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.3);" onclick="listarAlertasPorNivel('CRITICO')">CRÍTICO</button>
+          <button class="btn btn-sm" style="background:rgba(239,68,68,0.2);color:#ff8888;border:1px solid var(--red);" onclick="listarAlertasPorNivel('EMERGENCIA')">EMERGÊNCIA</button>
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="listarAlertas()">↻ Atualizar</button>
+        </div>
+      </div>
+
+      <div id="alertas-list">
+        <div class="empty-state">
+          <div class="empty-icon">🚨</div>
+          Clique em "Atualizar" para carregar alertas.
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════ CLIMA ═══════════════════ -->
+  <div class="view" id="view-clima">
+    <div class="two-col" style="margin-top:1.25rem;">
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Dados Climáticos em Tempo Real</span>
+        </div>
+        <p style="font-size:0.82rem;color:var(--text-dim);margin-bottom:1.25rem;">
+          Integração com OpenWeatherMap API. Informe o nome de uma cidade para obter dados climáticos atuais.
+        </p>
+        <div class="form-group" style="margin-bottom:1rem;">
+          <label>Nome da Cidade</label>
+          <input id="clima-cidade" type="text" placeholder="ex: Sao Paulo, London, Tokyo">
+        </div>
+        <button class="btn btn-primary" onclick="buscarClima()">Consultar Clima</button>
+        <div class="response-box" id="clima-response"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Cidades Monitoradas</span>
+        </div>
+        <div id="clima-cards">
+          <div class="empty-state">
+            <div class="empty-icon">🌍</div>
+            Consulte o clima de uma cidade para iniciar o monitoramento.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── Toast ── -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+//  Config
+// ══════════════════════════════════════
+const API = 'http://localhost:8085';
+
+// ── Clock ──
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('pt-BR', {hour12: false});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── View switching ──
+function switchView(id, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+// ── Toast ──
+function toast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `show ${type}`;
+  setTimeout(() => t.className = '', 3500);
+}
+
+// ── API fetch wrapper ──
+async function apiFetch(path, opts = {}) {
+  try {
+    const res = await fetch(API + path, {
+      headers: {'Content-Type': 'application/json'},
+      ...opts
+    });
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = text; }
+    return { ok: res.ok, status: res.status, data };
+  } catch (e) {
+    return { ok: false, status: 0, data: { message: 'Falha de conexão: ' + e.message } };
+  }
+}
+
+function showResponse(elId, data, ok) {
+  const el = document.getElementById(elId);
+  el.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+  el.className = 'response-box show' + (ok ? '' : ' error');
+}
+
+// ══════════════════════════════════════
+//  Dashboard
+// ══════════════════════════════════════
+async function loadDashboard() {
+  // Stats
+  const sats = await apiFetch('/satelites?size=100');
+  if (sats.ok) {
+    const total = sats.data?.totalElements ?? (Array.isArray(sats.data?.content) ? sats.data.content.length : '—');
+    document.getElementById('stat-sats').textContent = total;
+  }
+
+  const sens = await apiFetch('/sensores?size=100');
+  if (sens.ok) {
+    const total = sens.data?.totalElements ?? (Array.isArray(sens.data?.content) ? sens.data.content.length : '—');
+    document.getElementById('stat-sensors').textContent = total;
+  }
+
+  const alerts = await apiFetch('/alertas?size=5');
+  if (alerts.ok) {
+    const total = alerts.data?.totalElements ?? (Array.isArray(alerts.data?.content) ? alerts.data.content.length : '—');
+    document.getElementById('stat-alerts').textContent = total;
+    renderDashboardAlerts(alerts.data?.content ?? []);
+  }
+
+  const anom = await apiFetch('/leituras/anomalias');
+  if (anom.ok) {
+    const list = Array.isArray(anom.data?.content) ? anom.data.content : Array.isArray(anom.data) ? anom.data : [];
+    document.getElementById('stat-anomalias').textContent = list.length;
+  }
+}
+
+function renderDashboardAlerts(alerts) {
+  const el = document.getElementById('dashboard-alerts');
+  if (!alerts.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div>Nenhum alerta em aberto.</div>';
+    return;
+  }
+  el.innerHTML = alerts.slice(0,4).map(a => `
+    <div class="alert-card">
+      <div class="alert-icon ${a.nivel?.toLowerCase()}">${nivelIcon(a.nivel)}</div>
+      <div>
+        <div class="alert-msg">${a.mensagem || 'Alerta gerado automaticamente'}</div>
+        <div class="alert-meta">Sensor #${a.sensorId} · Leitura #${a.leituraId} · ${formatDate(a.geradoEm)}</div>
+      </div>
+      <span class="badge badge-${a.nivel?.toLowerCase()}">${a.nivel}</span>
+    </div>
+  `).join('');
+}
+
+async function checkHealth() {
+  const r = await apiFetch('/health_check');
+  const el = document.getElementById('health-result');
+  if (r.ok) {
+    el.style.color = 'var(--green)';
+    el.textContent = '✓ API online — ' + JSON.stringify(r.data);
+  } else {
+    el.style.color = 'var(--red)';
+    el.textContent = '✗ Falha de conexão. Certifique-se que a API está rodando em ' + API;
+  }
+}
+
+// ══════════════════════════════════════
+//  Satélites
+// ══════════════════════════════════════
+async function cadastrarSatelite() {
+  const body = {
+    nome: document.getElementById('sat-nome').value,
+    noradId: document.getElementById('sat-norad').value,
+    altitudeOrbitalKm: parseFloat(document.getElementById('sat-alt').value),
+    inclinacaoGraus: parseFloat(document.getElementById('sat-inc').value),
+    tipo: document.getElementById('sat-tipo').value,
+    dataLancamento: document.getElementById('sat-data').value || new Date().toISOString().slice(0,16)
+  };
+  const r = await apiFetch('/satelites', { method: 'POST', body: JSON.stringify(body) });
+  showResponse('sat-response', r.data, r.ok);
+  if (r.ok) { toast('Satélite cadastrado com sucesso!'); listarSatelites(); }
+  else toast('Erro ao cadastrar satélite', 'error');
+}
+
+async function listarSatelites() {
+  const r = await apiFetch('/satelites?size=20');
+  const el = document.getElementById('sat-list');
+  if (!r.ok) { el.innerHTML = '<div class="empty-state" style="color:var(--red)">Erro ao buscar satélites.</div>'; return; }
+  const list = r.data?.content ?? [];
+  if (!list.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">🛰️</div>Nenhum satélite cadastrado.</div>'; return; }
+  el.innerHTML = `<table class="data-table">
+    <thead><tr><th>ID</th><th>Nome</th><th>NORAD</th><th>Tipo</th><th>Status</th><th>Alt. (km)</th><th></th></tr></thead>
+    <tbody>
+      ${list.map(s => `<tr>
+        <td style="font-family:'Space Mono',monospace;color:var(--cyan);font-size:0.75rem">#${s.id}</td>
+        <td style="font-weight:600;color:var(--white)">${s.nome}</td>
+        <td style="font-family:'Space Mono',monospace;font-size:0.75rem">${s.noradId}</td>
+        <td style="font-size:0.78rem">${s.tipo}</td>
+        <td><span class="badge badge-${s.status === 'ATIVO' ? 'ativo' : 'inativo'}">${s.status}</span></td>
+        <td style="font-family:'Space Mono',monospace;font-size:0.78rem">${s.altitudeOrbitalKm}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="desativarSatelite(${s.id})">Desativar</button></td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+async function desativarSatelite(id) {
+  if (!confirm('Desativar satélite #' + id + '?')) return;
+  const r = await apiFetch('/satelites/' + id, { method: 'DELETE' });
+  if (r.ok) { toast('Satélite desativado.'); listarSatelites(); }
+  else toast('Erro ao desativar satélite', 'error');
+}
+
+// ══════════════════════════════════════
+//  Sensores
+// ══════════════════════════════════════
+async function cadastrarSensor() {
+  const satId = document.getElementById('sen-satid').value;
+  const body = {
+    nome: document.getElementById('sen-nome').value,
+    tipo: document.getElementById('sen-tipo').value,
+    limiteMinimo: parseFloat(document.getElementById('sen-min').value),
+    limiteMaximo: parseFloat(document.getElementById('sen-max').value),
+    unidade: document.getElementById('sen-unidade').value,
+    ...(satId ? { sateliteId: parseInt(satId) } : {})
+  };
+  const r = await apiFetch('/sensores', { method: 'POST', body: JSON.stringify(body) });
+  showResponse('sen-response', r.data, r.ok);
+  if (r.ok) { toast('Sensor instalado com sucesso!'); listarSensores(); }
+  else toast('Erro ao cadastrar sensor', 'error');
+}
+
+async function listarSensores() {
+  const r = await apiFetch('/sensores?size=20');
+  const el = document.getElementById('sen-list');
+  if (!r.ok) { el.innerHTML = '<div class="empty-state" style="color:var(--red)">Erro ao buscar sensores.</div>'; return; }
+  const list = r.data?.content ?? [];
+  if (!list.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📊</div>Nenhum sensor cadastrado.</div>'; return; }
+  el.innerHTML = `<table class="data-table">
+    <thead><tr><th>ID</th><th>Nome</th><th>Tipo</th><th>Unidade</th><th>Min</th><th>Max</th><th>Sat.</th><th></th></tr></thead>
+    <tbody>
+      ${list.map(s => `<tr>
+        <td style="font-family:'Space Mono',monospace;color:var(--cyan);font-size:0.75rem">#${s.id}</td>
+        <td style="font-weight:600;color:var(--white)">${s.nome}</td>
+        <td style="font-size:0.78rem">${s.tipo}</td>
+        <td style="font-family:'Space Mono',monospace;font-size:0.75rem">${s.unidade}</td>
+        <td style="font-family:'Space Mono',monospace;font-size:0.75rem;color:var(--green)">${s.limiteMinimo}</td>
+        <td style="font-family:'Space Mono',monospace;font-size:0.75rem;color:var(--red)">${s.limiteMaximo}</td>
+        <td style="font-size:0.78rem;color:var(--text-dim)">${s.sateliteId || '—'}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="desativarSensor(${s.id})">Remover</button></td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+async function desativarSensor(id) {
+  if (!confirm('Desativar sensor #' + id + '?')) return;
+  const r = await apiFetch('/sensores/' + id, { method: 'DELETE' });
+  if (r.ok) { toast('Sensor removido.'); listarSensores(); }
+  else toast('Erro ao remover sensor', 'error');
+}
+
+// ══════════════════════════════════════
+//  Leituras
+// ══════════════════════════════════════
+async function registrarLeitura() {
+  const body = {
+    sensorId: parseInt(document.getElementById('lei-sensoId').value),
+    valor: parseFloat(document.getElementById('lei-valor').value),
+    unidade: document.getElementById('lei-unidade').value
+  };
+  const r = await apiFetch('/leituras', { method: 'POST', body: JSON.stringify(body) });
+  showResponse('lei-response', r.data, r.ok);
+  if (r.ok) {
+    const msg = r.data?.anomalia ? '⚠️ Leitura registrada — anomalia detectada!' : '✓ Leitura registrada com sucesso.';
+    toast(msg, r.data?.anomalia ? 'error' : 'success');
+    listarAnomalias();
+  } else toast('Erro ao registrar leitura', 'error');
+}
+
+async function listarLeituras() {
+  const id = document.getElementById('lei-busca-id').value;
+  if (!id) { toast('Informe o ID do sensor', 'error'); return; }
+  const r = await apiFetch('/leituras/sensor/' + id + '?size=10');
+  const el = document.getElementById('lei-list');
+  if (!r.ok) { el.innerHTML = '<div style="color:var(--red);font-size:0.8rem;">Sensor não encontrado ou sem leituras.</div>'; return; }
+  const list = r.data?.content ?? [];
+  if (!list.length) { el.innerHTML = '<div style="color:var(--text-dim);font-size:0.8rem;">Nenhuma leitura para este sensor.</div>'; return; }
+  el.innerHTML = list.map(l => {
+    const pct = Math.min(100, Math.max(0, ((l.valor - (l.limiteMinimo || 0)) / ((l.limiteMaximo || 100) - (l.limiteMinimo || 0))) * 100)) || 50;
+    const cls = l.anomalia ? 'danger' : pct > 70 ? 'warning' : 'normal';
+    return `<div class="reading-meter">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:0.78rem;color:var(--text)">${formatDate(l.registradaEm)}</span>
+        <span style="font-family:'Space Mono',monospace;font-weight:700;color:${l.anomalia ? 'var(--red)' : 'var(--white)'}">
+          ${l.valor} ${l.unidade || ''}
+        </span>
+        ${l.anomalia ? '<span class="badge badge-critico">ANOMALIA</span>' : ''}
+      </div>
+      <div class="meter-bar"><div class="meter-fill ${cls}" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+async function listarAnomalias() {
+  const r = await apiFetch('/leituras/anomalias');
+  const el = document.getElementById('anomalias-list');
+  if (!r.ok) { el.innerHTML = '<div class="empty-state" style="color:var(--red)">Erro ao buscar anomalias.</div>'; return; }
+  const list = r.data?.content ?? (Array.isArray(r.data) ? r.data : []);
+  if (!list.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div>Nenhuma anomalia detectada.</div>'; return; }
+  el.innerHTML = list.slice(0,10).map(l => `
+    <div class="reading-meter">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:0.78rem;color:var(--text-dim)">Sensor #${l.sensorId}</span>
+        <span style="font-family:'Space Mono',monospace;font-weight:700;color:var(--red)">${l.valor} ${l.unidade || ''}</span>
+        <span class="badge badge-critico">ANOMALIA</span>
+      </div>
+      <div style="font-size:0.7rem;color:var(--text-dim);margin-top:0.3rem;font-family:'Space Mono',monospace">${formatDate(l.registradaEm)}</div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════
+//  Alertas
+// ══════════════════════════════════════
+async function listarAlertas() {
+  const r = await apiFetch('/alertas?size=20');
+  renderAlertas(r);
+}
+
+async function listarAlertasPorNivel(nivel) {
+  const r = await apiFetch('/alertas/nivel/' + nivel);
+  renderAlertas(r);
+}
+
+function renderAlertas(r) {
+  const el = document.getElementById('alertas-list');
+  if (!r.ok) { el.innerHTML = '<div class="empty-state" style="color:var(--red)">Erro ao buscar alertas.</div>'; return; }
+  const list = r.data?.content ?? (Array.isArray(r.data) ? r.data : []);
+  if (!list.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div>Nenhum alerta encontrado.</div>'; return; }
+  el.innerHTML = list.map(a => `
+    <div class="alert-card">
+      <div class="alert-icon ${a.nivel?.toLowerCase()}">${nivelIcon(a.nivel)}</div>
+      <div style="min-width:0;">
+        <div class="alert-msg">${a.mensagem || 'Alerta automático'}</div>
+        <div class="alert-meta">
+          Sensor #${a.sensorId} · Leitura #${a.leituraId} · ${formatDate(a.geradoEm)}
+          ${a.resolvido ? ' · <span style="color:var(--green)">RESOLVIDO em ' + formatDate(a.resolvidoEm) + '</span>' : ''}
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.5rem;align-items:flex-end;">
+        <span class="badge badge-${a.nivel?.toLowerCase()}">${a.nivel}</span>
+        ${!a.resolvido ? `<button class="btn btn-ghost btn-sm" onclick="resolverAlerta(${a.id})">Resolver</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+async function resolverAlerta(id) {
+  const r = await apiFetch('/alertas/' + id + '/resolver', { method: 'PATCH' });
+  if (r.ok) { toast('Alerta #' + id + ' resolvido.'); listarAlertas(); loadDashboard(); }
+  else toast('Erro ao resolver alerta', 'error');
+}
+
+// ══════════════════════════════════════
+//  Clima
+// ══════════════════════════════════════
+const climaCache = {};
+
+async function buscarClima() {
+  const cidade = document.getElementById('clima-cidade').value.trim();
+  if (!cidade) { toast('Informe o nome de uma cidade', 'error'); return; }
+  const r = await apiFetch('/clima/' + encodeURIComponent(cidade));
+  showResponse('clima-response', r.data, r.ok);
+  if (r.ok) {
+    climaCache[cidade] = r.data;
+    renderClimaCards();
+    toast('Dados climáticos obtidos para ' + cidade);
+  } else toast('Erro ao buscar dados climáticos', 'error');
+}
+
+function renderClimaCards() {
+  const el = document.getElementById('clima-cards');
+  const cities = Object.entries(climaCache);
+
+  if (!cities.length) return;
+
+  el.innerHTML = cities.map(([city, d]) => {
+    const temperatura =
+            d.temperatura ??
+            d.temperaturaC ??
+            d.temperature ??
+            d.temp ??
+            d.main?.temp ??
+            '—';
+
+    const umidade =
+            d.umidadePct ??
+            d.umidade ??
+            d.humidity ??
+            d.main?.humidity ??
+            null;
+
+    const vento =
+            d.velocidadeVentoMs ??
+            d.velocidadeVento ??
+            d.windSpeed ??
+            d.wind?.speed ??
+            null;
+
+    const descricao =
+            d.descricao ??
+            d.description ??
+            d.weather?.[0]?.description ??
+            '';
+
+    const tempFormatada =
+            temperatura === '—'
+                    ? '—'
+                    : Number(temperatura).toFixed(1);
+
+    return `
+      <div class="reading-meter" style="margin-bottom:0.75rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+          <span style="font-weight:600;color:var(--white)">
+            ${d.cidade ?? city}
+          </span>
+
+          <span style="font-family:'Space Mono',monospace;color:var(--cyan);font-size:1.1rem">
+            ${tempFormatada}°C
+          </span>
+        </div>
+
+        <div style="font-size:0.75rem;color:var(--text-dim)">
+          ${descricao}
+          ${umidade !== null ? ' · Umidade: ' + umidade + '%' : ''}
+          ${vento !== null ? ' · Vento: ' + vento + ' m/s' : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+//  Helpers
+// ══════════════════════════════════════
+function nivelIcon(nivel) {
+  return { INFO: 'ℹ️', AVISO: '⚠️', CRITICO: '🔴', EMERGENCIA: '🆘' }[nivel] || '📢';
+}
+
+function formatDate(iso) {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+  } catch { return iso; }
+}
+
+// ══════════════════════════════════════
+//  Init
+// ══════════════════════════════════════
+loadDashboard();
+setInterval(loadDashboard, 30000); // refresh every 30s
+</script>
+</body>
+</html>
